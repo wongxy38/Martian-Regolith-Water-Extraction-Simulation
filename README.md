@@ -101,6 +101,13 @@ $$\varepsilon = E - \left[m c_p (T_{end} - T_0) + L\,m_v + \sum \dot Q_{loss}\,\
 
 **Why no water at first?** Warming from −60 to −20 °C needs $m c_p \Delta T = 110 \times 800 \times 40 = 3.52$ MJ, about 122 minutes at 500 W.
 
+**Why is there a target temperature?** $T_{target}$ is an upper limit chosen by the user, like a thermostat. The program calculates the temperature over time, and if the soil reaches the limit, the heater is turned down to hold it there. The default is 20 °C.
+
+- **Short runs never reach it.** At 500 W for 180 min the soil only reaches about −7.5 °C, so the limit has no effect.
+- **Long or high-power runs can reach it.** The temperature line then becomes flat.
+- **It is not optimised.** The grid search changes only power and duration.
+- **Lower limits can use less energy in this model**, because sublimation starts at −20 °C and does not get faster when warmer. Real ice sublimates faster at higher temperatures, so this should not be read as the best temperature for Mars.
+
 ### P5. Condenser capture
 
 The condenser can only catch a limited amount of vapour each second, and only part of that becomes stored water.
@@ -279,6 +286,21 @@ Over the same time, 800 W collects more water because the regolith reaches the s
 
 ![Water contour map and energy-water trade-off](images/optimisation_graphs.png)
 
+**Default settings for this graph:**
+
+| Setting | Default |
+|---|---|
+| Required water (the star) | 0.3 kg |
+| Power searched | 200–1200 W, steps of 50 W |
+| Duration searched | 30–360 min, steps of 5 min |
+| Target temperature | 20 °C |
+| Regolith mass, ice fraction | 110 kg, 5 % |
+| Starting and environment temperature | −60 °C |
+| Collection efficiency | 80 % |
+| Time step in the search | 10 s |
+
+The other values are the defaults listed in section (2).
+
 The **contour map** shows how much water each pair of power and duration collects. Every pair along the 0.3 kg line meets the requirement, but they do not use the same energy. The star marks the one that uses the least.
 
 The **trade-off graph** compares the two things we care about: water (we want more) and energy (we want less). The key question is: *for a given amount of water, what is the least energy needed?*
@@ -305,6 +327,8 @@ The **trade-off graph** compares the two things we care about: water (we want mo
 The height of the surface is the water collected per kWh, for each power and duration. Higher is better. Short runs are near zero because the soil is still warming up.
 
 The highest point (about 0.21 kg/kWh, at 600 W for 360 min) is **not** the same as the star in Graph 2. That point gets the most water from each kWh, but uses more energy in total. If only 0.3 kg is needed, 500 W for 255 min uses the least.
+
+**What the graphs leave out:** in reality, sublimation gets faster as the ice heats up. In this model it switches on at −20 °C and does not speed up with temperature. So on real soil, the water curve in Graph 1 would rise gradually and get steeper as the soil warms, and the best power and duration in Graphs 2 and 3 could be different.
 
 ### Are the results correct?
 
