@@ -18,151 +18,91 @@ There is also an optional web page (`app.py`) that makes the results easier to s
 
 ## (2) 主要原理與理論依據 (Principles and Equations)
 
-**The idea:** heat icy soil → ice turns into vapour → a condenser catches the vapour → water is stored. The program repeats the calculations below in short time steps.
+Icy soil is heated, the ice sublimates, a condenser captures the vapour, and water is stored. The program solves the equations below in time steps of length $\Delta t$ (5 s, or 10 s in the search).
 
-| No. | Principle | Type | Code |
-|---|---|---|---|
-| P1 | Mass balance | Chemistry / engineering | `simulate_extraction` |
-| P2 | Heat loss | Physics | `simulate_extraction` |
-| P3 | Sublimation and latent heat | Physics / chemistry | `simulate_extraction` |
-| P4 | Energy balance | Physics | `simulate_extraction` |
-| P5 | Condenser capture | Engineering | `simulate_extraction` |
-| P6 | Euler and Simpson methods | Mathematics | `simulate_extraction`, `validate_simulation` |
-| P7 | Optimisation | Mathematics / engineering | `optimise_extraction`, `minimise_energy` |
+| No. | Principle | Code |
+|---|---|---|
+| P1 | Conservation of mass | `simulate_extraction` |
+| P2 | Heat loss | `simulate_extraction` |
+| P3 | Sublimation and latent heat | `simulate_extraction` |
+| P4 | Conservation of energy | `simulate_extraction` |
+| P5 | Condenser capture | `simulate_extraction` |
+| P6 | Numerical methods | `simulate_extraction`, `validate_simulation` |
+| P7 | Optimisation | `optimise_extraction`, `minimise_energy` |
 
-### P1. Mass balance
+### P1. Conservation of mass
 
-Mass is not created or lost: ice either stays as ice or becomes vapour.
+$$m_{ice,0} = m\,w = m_{ice} + m_v$$
 
-$$m_{ice,0} = m\,w \qquad\qquad m_{ice} + m_v = m_{ice,0}$$
-
-| Variable | Definition | Unit | Default |
-|---|---|---|---|
-| $m$ | Mass of regolith | kg | 110 |
-| $w$ | Ice mass fraction | – | 0.05 |
-| $m_{ice,0}$ | Initial ice mass | kg | 5.5 |
-| $m_{ice}$ | Ice remaining | kg | calculated |
-| $m_v$ | Total vapour produced | kg | calculated |
+The initial ice mass $m_{ice,0}$ equals the soil mass $m$ (110 kg) times the ice mass fraction $w$ (0.05), giving 5.5 kg. At any time it is split between remaining ice $m_{ice}$ and vapour produced $m_v$.
 
 ### P2. Heat loss
 
-A warmer object loses more heat to cold surroundings. The whole batch is assumed to have one temperature.
+$$\dot Q_{loss} = UA\,(T - T_{env})$$
 
-$$\dot Q_{loss} = \max\left(0,\;UA\,(T - T_{env})\right)$$
-
-| Variable | Definition | Unit | Default |
-|---|---|---|---|
-| $\dot Q_{loss}$ | Rate of heat loss | W | calculated |
-| $UA$ | Heat-loss coefficient × area | W/K | 1 |
-| $T$ | Regolith temperature | °C | starts at −60 |
-| $T_{env}$ | Environment temperature | °C | −60 |
+The rate of heat loss $\dot Q_{loss}$ (W) is proportional to the temperature difference between the soil $T$ and the surroundings $T_{env}$ (−60 °C). The constant $UA$ is assumed to be 1 W/K. The soil never falls below $T_{env}$ here, so the loss is never negative.
 
 ### P3. Sublimation and latent heat
 
-Mars has very thin air (about 600 Pa), so warmed ice tends to turn **directly into vapour**:
+Sublimation is the change from solid directly to gas: $\mathrm{H_2O(s)} \rightarrow \mathrm{H_2O(g)}$. It absorbs energy called the latent heat of sublimation, $L = 2.83\times10^6$ J/kg.
 
-$$\mathrm{H_2O(s)} \rightarrow \mathrm{H_2O(g)}$$
+When $T \ge -20$ °C and ice remains:
 
-This is a physical change, not a chemical reaction. In the model it starts at −20 °C, using 30 % of the power left after heat loss (both assumed).
+$$\dot Q_{sub} = 0.30\,(P_h - \dot Q_{loss}) \qquad\qquad \Delta m_v = \frac{\dot Q_{sub}\,\Delta t}{L}$$
 
-$$\dot Q_{sub} = 0.30\,\max(0,\;P_h - \dot Q_{loss}) \quad \text{if } T \ge -20\ ^\circ\mathrm{C} \text{ and } m_{ice}>0,\ \text{otherwise } 0$$
+Otherwise, $\dot Q_{sub} = 0$. Here $P_h$ is the heater power and $\Delta m_v$ is the vapour made in one step, which cannot exceed the ice remaining. The −20 °C threshold and 0.30 fraction are model assumptions.
 
-$$\Delta m_v = \min\left(\frac{\dot Q_{sub}\,\Delta t}{L},\;m_{ice}\right)$$
+### P4. Conservation of energy
 
-| Variable | Definition | Unit | Default |
-|---|---|---|---|
-| $\dot Q_{sub}$ | Power used for sublimation | W | calculated |
-| $P_h$ | Heater power used in this step | W | calculated |
-| $\Delta m_v$ | Vapour produced in one step | kg | calculated |
-| $\Delta t$ | Time step | s | 5 (10 in the search) |
-| $L$ | Latent heat of sublimation | J/kg | 2.83×10⁶ |
+$$P_h = \dot Q_{loss} + \dot Q_{sub} + m c_p \frac{\Delta T}{\Delta t}$$
 
-### P4. Energy balance
+Heater power is shared between heat loss, sublimation and warming the soil. $c_p$ is the specific heat capacity, assumed to be 800 J/(kg·K), and $\Delta T$ is the temperature rise in one step. The total energy used is $E = \sum P_h\,\Delta t$.
 
-Heater energy = warming the soil + sublimating ice + heat lost.
-
-$$T^{n+1} = T^n + \frac{(P_h - \dot Q_{loss} - \dot Q_{sub})\,\Delta t}{m\,c_p}$$
-
-The heater uses $P_h = P$ while $T \le T_{target}$. If a step would go above the target, $P_h$ is reduced and $T$ is held at $T_{target}$.
-
-$$E = \sum P_h\,\Delta t$$
-
-$$\varepsilon = E - \left[m c_p (T_{end} - T_0) + L\,m_v + \sum \dot Q_{loss}\,\Delta t\right]$$
-
-| Variable | Definition | Unit | Default |
-|---|---|---|---|
-| $T^n$, $T^{n+1}$ | Temperature now and after one step | °C | calculated |
-| $c_p$ | Specific heat of regolith | J/(kg·K) | 800 (assumed) |
-| $P$ | Rated heating power | W | 500 |
-| $T_{target}$ | Target temperature | °C | 20 |
-| $T_0$, $T_{end}$ | First and final temperature | °C | −60, calculated |
-| $E$ | Total electrical energy | J | calculated |
-| $\varepsilon$ | Energy balance error (should be about 0) | J | calculated |
-
-**Why no water at first?** Warming from −60 to −20 °C needs $m c_p \Delta T = 110 \times 800 \times 40 = 3.52$ MJ, about 122 minutes at 500 W.
-
-**Why is there a target temperature?** $T_{target}$ is an upper limit chosen by the user, like a thermostat. The program calculates the temperature over time, and if the soil reaches the limit, the heater is turned down to hold it there. The default is 20 °C.
-
-- **Short runs never reach it.** At 500 W for 180 min the soil only reaches about −7.5 °C, so the limit has no effect.
-- **Long or high-power runs can reach it.** The temperature line then becomes flat.
-- **It is not optimised.** The grid search changes only power and duration.
-- **Lower limits can use less energy in this model**, because sublimation starts at −20 °C and does not get faster when warmer. Real ice sublimates faster at higher temperatures, so this should not be read as the best temperature for Mars.
+$P_h$ equals the rated power $P$ until the soil reaches the **target temperature** (default 20 °C). It is then reduced to hold that temperature. The target is a user-set limit and is not optimised.
 
 ### P5. Condenser capture
 
-The condenser can only catch a limited amount of vapour each second, and only part of that becomes stored water.
+$$\Delta m_w = \eta\,\Delta m_c$$
 
-$$\Delta m_w = \eta\,\min(\Delta m_v,\;\dot m_{max}\,\Delta t)$$
+The water stored in one step, $\Delta m_w$, is the captured vapour $\Delta m_c$ times the collection efficiency $\eta$ (0.80). $\Delta m_c$ equals $\Delta m_v$, but is limited to $\dot m_{max}\,\Delta t$, where $\dot m_{max} = 5\times10^{-5}$ kg/s. Any extra vapour is lost.
 
-$$R = \frac{m_w}{m_{ice,0}} \times 100\% \qquad\qquad e = \frac{m_w}{E_{kWh}}$$
+$$\text{Recovery} = \frac{m_w}{m_{ice,0}}\times100\% \qquad\qquad \text{Water efficiency} = \frac{m_w}{E_{kWh}}$$
 
-| Variable | Definition | Unit | Default |
-|---|---|---|---|
-| $\Delta m_w$ | Water collected in one step | kg | calculated |
-| $m_w$ | Total water collected | kg | calculated |
-| $\eta$ | Collection efficiency | – | 0.80 |
-| $\dot m_{max}$ | Maximum capture rate | kg/s | 5×10⁻⁵ (assumed) |
-| $R$ | Water recovery | % | calculated |
-| $E_{kWh}$ | Energy in kWh ($E / 3.6\times10^6$) | kWh | calculated |
-| $e$ | Water per unit energy | kg/kWh | calculated |
-
-**Why is there a best power?** The condenser becomes full when the power left after heat loss is $\dot m_{max} L / 0.30 \approx 472$ W. Much more power makes vapour that is lost. Much less power takes longer, so more heat leaks away.
+Here $m_w$ is the total water collected and $E_{kWh}$ is the energy used in kWh.
 
 ### P6. Numerical methods
 
-**Euler's method** (used to simulate): assume the rates stay constant during a short step, update, and repeat. This is the equation for $T^{n+1}$ in P4.
+**Euler's method** assumes the rates stay constant during each short step:
 
-**Simpson's rule** (used to check): fits curves through the points to find the area under a graph. For three points spaced $h$ apart:
+$$T_{new} = T_{old} + \frac{(P_h - \dot Q_{loss} - \dot Q_{sub})\,\Delta t}{m c_p}$$
 
-$$\int_{t_0}^{t_2} f(t)\,dt \approx \frac{h}{3}\left(f_0 + 4f_1 + f_2\right)$$
+**Simpson's rule** checks the totals by fitting curves through the data points. For three points spaced $h$ apart:
 
-$$E_S = \int P_h\,dt \qquad\qquad m_{w,S} = \eta \int \dot m_c\,dt$$
+$$\int f(t)\,dt \approx \frac{h}{3}\,(f_0 + 4f_1 + f_2)$$
 
-| Variable | Definition | Unit |
-|---|---|---|
-| $f(t)$; $f_0, f_1, f_2$ | Function being integrated; its values at three points | depends on $f$ |
-| $t_0, t_2$; $h$ | Start and end time; spacing between points | s |
-| $E_S$ | Energy by Simpson's rule | J |
-| $m_{w,S}$ | Water by Simpson's rule | kg |
-| $\dot m_c$ | Captured vapour rate, $\min(\Delta m_v/\Delta t,\;\dot m_{max})$ | kg/s |
+The program also checks that energy used equals soil warming, sublimation and heat loss combined.
 
 ### P7. Optimisation
 
-Find the power and time that use the least energy while still collecting enough water.
+The goal is to minimise the energy $E$ while collecting at least the required water:
 
-$$\min_{P,\,t_d}\;E(P,t_d) \quad \text{subject to} \quad m_w(P,t_d) \ge m_{req}$$
+$$m_w \ge m_{req} = 0.3\ \text{kg}$$
 
-| Variable | Definition | Unit | Range or default |
-|---|---|---|---|
-| $P$ | Heating power | W | 200–1200, step 50 |
-| $t_d$ | Operating duration | min | 30–360, step 5 (default run 180) |
-| $m_{req}$ | Required water | kg | 0.3 |
+A **grid search** simulates every power from 200 to 1200 W with every duration from 30 to 360 min, then picks the qualifying run with the lowest energy.
 
-This is a **grid search**: every combination is simulated, and the best one is picked. No energy limit is applied.
+### Worked example (one 5 s step, 500 W, soil at −10 °C)
 
-### Limits of these principles
+| Quantity | Result |
+|---|---|
+| Heat loss | 50 W |
+| Sublimation power | 0.30 × 450 = 135 W |
+| Vapour made | 135 × 5 ÷ 2,830,000 = 0.24 g |
+| Water stored | 0.80 × 0.24 = 0.19 g |
+| Temperature rise | 315 × 5 ÷ (110 × 800) = 0.018 °C |
 
-Real sublimation speeds up gradually instead of starting at −20 °C. The model ignores melting and boiling, so results above 0 °C are less reliable.
+### Limits of the model
+
+In reality, sublimation gets faster as ice warms rather than starting suddenly at −20 °C. The model also ignores melting and boiling, so results above 0 °C are less reliable.
 
 ## (3) 安裝與使用方式 (Installation and Usage)
 
