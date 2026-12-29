@@ -1,4 +1,4 @@
-# Martian Regolith Water Extraction Simulator
+# Martian Regolith Water Extraction Simulation
 **In one sentence:** this Python program simulates heating icy Martian soil to get water, then finds the heating power and time that use the least energy.
 
 ## (1) 程式功能與目的 (Purpose and Functions)
