@@ -181,17 +181,20 @@ Run the last command from the project folder. The first two are needed only once
 
 ```
 martian_regolith_project/
-├── main.py
+├── main.py                    (main program: run this)
+├── app.py                     (interactive page)
 ├── README.md
-├── images/             (graphs shown in this README)
-├── app.py              (interactive page)
-├── mars.jpg            (optional banner picture)
+├── mars.jpg                   (optional banner picture)
+├── images/                    (graphs shown in this README)
+│   ├── simulation_graphs.png
+│   ├── optimisation_graphs.png
+│   └── surface_plot.png
 ├── models/
-│   ├── simulator.py
-│   ├── validation.py
-│   ├── optimiser.py
-│   └── visualisation.py
-└── outputs/            (created automatically)
+│   ├── simulator.py           (heating and extraction model)
+│   ├── validation.py          (checks the calculations)
+│   ├── optimiser.py           (grid search)
+│   └── visualisation.py       (graphs)
+└── outputs/                   (created automatically)
 ```
 
 **Run** from the project folder:
@@ -264,20 +267,44 @@ Over the same time, 800 W collects more water because the regolith reaches the s
 
 ### Graphs
 
-**Graph 1: what happens over time.** The soil warms, and water appears only after −20 °C.
+**Graph 1: what happens over time** (default run: 500 W, 180 min)
 
-[Temperature, ice and water over time]
-![alt text](simulation_graphs.png)
+![Temperature, ice and water over time](images/simulation_graphs.png)
 
-**Graph 2: comparing power and time.** The star marks the minimum-energy choice.
+- **Temperature** rises from −60 °C and ends at about −7.5 °C.
+- **Ice** stays at 5.5 kg until the soil reaches −20 °C (after about two hours), then slowly falls.
+- **Water** stays at zero during that warm-up, then rises to about 0.133 kg. Most of the run is spent heating the soil before any water appears.
 
-[Water contour map and energy-water trade-off]
-![alt text](optimisation_graphs.png)
+**Graph 2: comparing power and time (the trade-off)**
 
-**Graph 3: water per unit of energy.** A higher surface means less energy is wasted.
+![Water contour map and energy-water trade-off](images/optimisation_graphs.png)
 
-[Extraction efficiency surface]
-![alt text](surface_plot.png)
+The **contour map** shows how much water each pair of power and duration collects. Every pair along the 0.3 kg line meets the requirement, but they do not use the same energy. The star marks the one that uses the least.
+
+The **trade-off graph** compares the two things we care about: water (we want more) and energy (we want less). The key question is: *for a given amount of water, what is the least energy needed?*
+
+| Required water | Least energy | Power | Duration |
+|---|---|---|---|
+| 0.1 kg | 1.40 kWh | 400 W | 210 min |
+| 0.2 kg | 1.75 kWh | 500 W | 210 min |
+| **0.3 kg** | **2.13 kWh** | **500 W** | **255 min** |
+| 0.4 kg | 2.54 kWh | 500 W | 305 min |
+| 0.5 kg | 2.72 kWh | 550 W | 320 min |
+| 0.6 kg | 2.95 kWh | 600 W | 355 min |
+
+- **More water costs more energy.** A combination that uses more energy but collects no more water than another is a poor choice.
+- **The first water is the most expensive.** 0.1 kg needs 1.40 kWh, but raising this to 0.6 kg (six times the water) needs only about twice the energy, because the warm-up cost is largely shared.
+- **Power has to be balanced.** Low power takes longer, so more heat leaks away. High power can make vapour faster than the condenser can catch it, which wastes energy.
+- **The time limit matters.** For larger amounts, the best power rises partly because the search stops at 360 minutes.
+- Within the search range, the most water any combination collects is about 0.74 kg.
+
+**Graph 3: water per unit of energy**
+
+![Extraction efficiency surface](images/surface_plot.png)
+
+The height of the surface is the water collected per kWh, for each power and duration. Higher is better. Short runs are near zero because the soil is still warming up.
+
+The highest point (about 0.21 kg/kWh, at 600 W for 360 min) is **not** the same as the star in Graph 2. That point gets the most water from each kWh, but uses more energy in total. If only 0.3 kg is needed, 500 W for 255 min uses the least.
 
 ### Are the results correct?
 
