@@ -58,7 +58,7 @@ $$P_h = \dot Q_{loss} + \dot Q_{sub} + m c_p \frac{\Delta T}{\Delta t}$$
 
 Heater power is shared between heat loss, sublimation and warming the soil. $c_p$ is the specific heat capacity, assumed to be 800 J/(kg·K), and $\Delta T$ is the temperature rise in one step. The total energy used is $E = \sum P_h\,\Delta t$.
 
-$P_h$ equals the rated power $P$ until the soil reaches the **target temperature** (default 20 °C). It is then reduced to hold that temperature. The target is a user-set limit and is not optimised.
+$P_h$ equals the rated power $P$ until the soil reaches the **target temperature** (default 20 °C). If a time step would overshoot the target, the heater power for that step is reduced to hold the temperature there. This is a simplified numerical limit, not a full temperature-control system. A more advanced model could use a feedback controller to adjust heater power. The target is a user-set limit and is not optimised.
 
 ### P5. Condenser capture
 
@@ -103,6 +103,16 @@ A **grid search** simulates every power from 200 to 1200 W with every duration f
 ### Limits of the model
 
 In reality, sublimation gets faster as ice warms rather than starting suddenly at −20 °C. The model also ignores melting and boiling, so results above 0 °C are less reliable.
+
+| Assumption | How the model treats it |
+|---|---|
+| Heater power | Constant at $P$ until the target temperature is reached |
+| Specific heat capacity | Fixed at 800 J/(kg·K) |
+| Sublimation threshold | Starts at −20 °C |
+| Sublimation power | 30% of heater power left after heat loss |
+| Heat loss | Linear in temperature difference, $UA$ = 1 W/K |
+| Condenser | Captures at most 5×10⁻⁵ kg/s of vapour, then stores 80% of it |
+| Temperature limit | Heater power is reduced to prevent overshoot |
 
 ## (3) 安裝與使用方式 (Installation and Usage)
 

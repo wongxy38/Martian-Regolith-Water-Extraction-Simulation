@@ -22,10 +22,12 @@ def validate_simulation(results, summary, collection_efficiency):
     water_traditional = summary["Water collected (kg)"]
 
     # Simpson's numerical integration (used for validation only)
+    # Integrating power data over time
     energy_simpson = cumulative_simpson(
         power, x=time, initial=0
     )[-1]
 
+    # Integrating vapour production rate over time
     water_simpson = collection_efficiency * cumulative_simpson(
         vapour_rate, x=time, initial=0
     )[-1]

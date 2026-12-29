@@ -2,9 +2,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+# whenever the code saves something, save to folder "outputs"
 OUTPUT_DIR = Path("outputs")
+# create a folder and doesn't raise error if it existed
 OUTPUT_DIR.mkdir(exist_ok=True)
 
+# Setting graph appearance
 plt.rcParams.update({
     "font.family": "serif", "font.size": 11,
     "axes.titlesize": 12, "axes.titleweight": "bold",

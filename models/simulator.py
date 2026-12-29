@@ -59,6 +59,7 @@ def simulate_extraction(
 
     for i in range(len(time) - 1):
         step = time[i + 1] - time[i]
+        # Making sure heat loss is not negative
         heat_loss = max(0.0, heat_loss_coefficient * (temperature - environment_temperature))
         heater_power = heating_power if temperature <= target_temperature else 0.0
         available_power = max(0.0, heater_power - heat_loss)
@@ -68,6 +69,7 @@ def simulate_extraction(
         if temperature >= sublimation_threshold and remaining_ice > 0:
             sublimation_power = sublimation_power_fraction * available_power
             possible_vapour = sublimation_power * step / LATENT_HEAT
+            # Making sure vapour produced doesn't exceed remaining ice
             vapour = min(possible_vapour, remaining_ice)
             sublimation_power = vapour * LATENT_HEAT / step
         else:
@@ -76,9 +78,11 @@ def simulate_extraction(
         # Energy balance: heating power - heat loss - energy used for sublimation
         net_power = heater_power - heat_loss - sublimation_power
         temperature += (net_power / (regolith_mass * cp)) * step
+        # Prevent temperature from exceeding target
+        # Calculates the power needed to reach target exactly
         if heater_power > 0 and temperature > target_temperature:
             surplus = (temperature - target_temperature) * regolith_mass * cp / step
-            heater_power = max(0.0, heater_power - surplus)
+            heater_power = max(0.0, heater_power - surplus) # Reduces heater power by deducting excess power responsible for overshoot
             temperature = target_temperature
         
         energy_j += heater_power*step
@@ -110,6 +114,7 @@ def simulate_extraction(
 
     sensible_j = regolith_mass * cp * (temperature - initial_temperature)
     latent_j = total_vapour * LATENT_HEAT
+    # Calculates difference between supplied energy and sum of energy accounted
     balance_error = energy_j - (sensible_j + latent_j + loss_j)
 
     energy_kwh = energy_j / 3.6e6
