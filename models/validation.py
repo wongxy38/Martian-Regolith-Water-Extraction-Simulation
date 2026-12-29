@@ -45,7 +45,8 @@ def validate_simulation(results, summary, collection_efficiency):
           f"{energy_simpson / 3.6e6:>13.6f}{energy_difference / 3.6e6:>13.6f}")
     print(f"{'Water collected (kg)':<22}{water_traditional:>13.6f}"
           f"{water_simpson:>13.6f}{water_difference:>13.6f}")
-
+    print()
+    
     # Physical validation
     checks = {
         "Mass balance": np.allclose(

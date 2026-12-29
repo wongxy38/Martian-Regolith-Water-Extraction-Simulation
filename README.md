@@ -1,116 +1,161 @@
 # Martian Regolith Water Extraction Simulator
-This project aims to develop a Python-based simulation of water extraction system from ice-bearing Martian regolith by modelling thermal heating, ice sublimation, vapour collection, and to optimise operating conditions to maximise water recovery while minimising energy consumption.
+**In one sentence:** this Python program simulates heating icy Martian soil to get water, then finds the heating power and time that use the least energy.
 
 ## (1) 程式功能與目的 (Purpose and Functions)
 
-**Problem.** Water ice in Martian regolith could supply a future mission, but heating it costs energy. This program estimates how much water can be extracted by heating a batch of icy regolith, and which heating power and duration reach a required amount of water with the least energy.
+**The problem.** Astronauts on Mars would need water. Some Martian soil (called *regolith*) contains ice. Heating the soil releases the water, but energy is limited. So we ask: **how much water can we get, and what is the cheapest way (in energy) to get it?**
 
-**Main functions**
+**What the program does**
 
-- Time-step simulation of temperature, remaining ice, vapour produced and water collected
-- Validation: comparison with Simpson's rule, plus physical checks
-- Grid search for the minimum-energy operating condition
-- Graphs (PNG) and data tables (CSV)
+1. **Simulates** the heating, a few seconds at a time
+2. **Checks** its own calculations
+3. **Searches** many power and time combinations for the one using the least energy
+4. **Shows** the results as graphs and tables
 
-**Additional interactive page.** A Streamlit page (`app.py`) is included as an additional, more readable way to visualise and compare the data in a straightforward way. It uses the same model files as `main.py`, which remains the main program.
+There is also an optional web page (`app.py`) that makes the results easier to see and compare. The main program is `main.py`.
 
-**Scope and limitations.** The practical results of this simulation might be far from a realistic situation, because many factors are simplified or left out, such as Martian atmospheric pressure, uneven temperature inside the regolith, vapour transport through the soil, dust, and equipment performance. The point of this project is **the process of finding an optimum**: building a model, checking the calculations, and searching for the operating condition that meets the water target with the least energy. The model has not been validated against experiments, so the optimum applies only to this model and its assumptions.
+> **Please note:** this is a simplified model. It leaves out air pressure, uneven heating, dust, vapour movement through the soil and equipment performance, so real results could be very different. The aim is to show **how to find an optimum**: build a model, check it, then search for the best setting.
 
 ## (2) 主要原理與理論依據 (Principles and Equations)
 
-### Variables
+**The idea:** heat icy soil → ice turns into vapour → a condenser catches the vapour → water is stored. The program repeats the calculations below in short time steps.
 
-| Symbol | Meaning | Unit | Value / default |
+| No. | Principle | Type | Code |
 |---|---|---|---|
-| $m$ | Regolith mass | kg | 110 |
-| $w$ | Water (ice) mass fraction | – | 0.05 |
-| $P$ | Rated heating power | W | 500 |
-| $P_h$ | Heater power actually used in a step | W | calculated |
+| P1 | Mass balance | Chemistry / engineering | `simulate_extraction` |
+| P2 | Heat loss | Physics | `simulate_extraction` |
+| P3 | Sublimation and latent heat | Physics / chemistry | `simulate_extraction` |
+| P4 | Energy balance | Physics | `simulate_extraction` |
+| P5 | Condenser capture | Engineering | `simulate_extraction` |
+| P6 | Euler and Simpson methods | Mathematics | `simulate_extraction`, `validate_simulation` |
+| P7 | Optimisation | Mathematics / engineering | `optimise_extraction`, `minimise_energy` |
+
+### P1. Mass balance
+
+Mass is not created or lost: ice either stays as ice or becomes vapour.
+
+$$m_{ice,0} = m\,w \qquad\qquad m_{ice} + m_v = m_{ice,0}$$
+
+| Variable | Definition | Unit | Default |
+|---|---|---|---|
+| $m$ | Mass of regolith | kg | 110 |
+| $w$ | Ice mass fraction | – | 0.05 |
+| $m_{ice,0}$ | Initial ice mass | kg | 5.5 |
+| $m_{ice}$ | Ice remaining | kg | calculated |
+| $m_v$ | Total vapour produced | kg | calculated |
+
+### P2. Heat loss
+
+A warmer object loses more heat to cold surroundings. The whole batch is assumed to have one temperature.
+
+$$\dot Q_{loss} = \max\left(0,\;UA\,(T - T_{env})\right)$$
+
+| Variable | Definition | Unit | Default |
+|---|---|---|---|
+| $\dot Q_{loss}$ | Rate of heat loss | W | calculated |
+| $UA$ | Heat-loss coefficient × area | W/K | 1 |
 | $T$ | Regolith temperature | °C | starts at −60 |
 | $T_{env}$ | Environment temperature | °C | −60 |
-| $T_{target}$ | Target temperature | °C | 20 |
-| $UA$ | Heat-loss coefficient | W/K | 1 |
-| $c_p$ | Specific heat of bulk regolith | J/(kg·K) | 800 (assumed) |
-| $L$ | Latent heat of sublimation of ice | J/kg | 2.83×10⁶ |
-| $\eta$ | Collection efficiency | – | 0.80 |
-| $\Delta t$ | Time step | s | 5 (10 in optimisation) |
-| $t_d$ | Operating duration | min | 180 |
 
-### Equations
+### P3. Sublimation and latent heat
 
-**Initial ice**
+Mars has very thin air (about 600 Pa), so warmed ice tends to turn **directly into vapour**:
 
-$$m_{ice,0} = m\,w$$
+$$\mathrm{H_2O(s)} \rightarrow \mathrm{H_2O(g)}$$
 
-**Heat loss** (lumped model: the whole batch has one temperature)
+This is a physical change, not a chemical reaction. In the model it starts at −20 °C, using 30 % of the power left after heat loss (both assumed).
 
-$$\dot Q_{loss} = \max\left(0,\; UA\,(T - T_{env})\right)$$
+$$\dot Q_{sub} = 0.30\,\max(0,\;P_h - \dot Q_{loss}) \quad \text{if } T \ge -20\ ^\circ\mathrm{C} \text{ and } m_{ice}>0,\ \text{otherwise } 0$$
 
-**Power for sublimation.** When $T \ge -20$ °C and ice remains, 30 % of the available power is used to sublimate ice (assumed). Otherwise it is zero.
+$$\Delta m_v = \min\left(\frac{\dot Q_{sub}\,\Delta t}{L},\;m_{ice}\right)$$
 
-$$\dot Q_{sub} = 0.30\,\max(0,\; P_h - \dot Q_{loss})$$
+| Variable | Definition | Unit | Default |
+|---|---|---|---|
+| $\dot Q_{sub}$ | Power used for sublimation | W | calculated |
+| $P_h$ | Heater power used in this step | W | calculated |
+| $\Delta m_v$ | Vapour produced in one step | kg | calculated |
+| $\Delta t$ | Time step | s | 5 (10 in the search) |
+| $L$ | Latent heat of sublimation | J/kg | 2.83×10⁶ |
 
-**Vapour produced in one step**
+### P4. Energy balance
 
-$$\Delta m_v = \min\left(\frac{\dot Q_{sub}\,\Delta t}{L},\; m_{ice}\right)$$
-
-**Energy balance and temperature update** (explicit Euler method)
+Heater energy = warming the soil + sublimating ice + heat lost.
 
 $$T^{n+1} = T^n + \frac{(P_h - \dot Q_{loss} - \dot Q_{sub})\,\Delta t}{m\,c_p}$$
 
-The heater gives $P_h = P$ while $T \le T_{target}$. If a step would overshoot the target, $P_h$ is reduced and $T$ is held at $T_{target}$.
+The heater uses $P_h = P$ while $T \le T_{target}$. If a step would go above the target, $P_h$ is reduced and $T$ is held at $T_{target}$.
 
-**Water collected.** The condenser captures at most 5×10⁻⁵ kg/s (placeholder assumption).
-
-$$\Delta m_w = \eta\,\min(\Delta m_v,\; 5\times10^{-5}\,\Delta t)$$
-
-**Energy, recovery and efficiency**
-
-$$E = \sum P_h\,\Delta t \qquad R = \frac{m_w}{m_{ice,0}}\times 100\% \qquad \text{efficiency} = \frac{m_w}{E\ (\text{kWh})}$$
-
-**Energy balance error**
+$$E = \sum P_h\,\Delta t$$
 
 $$\varepsilon = E - \left[m c_p (T_{end} - T_0) + L\,m_v + \sum \dot Q_{loss}\,\Delta t\right]$$
 
-where $T_0$ and $T_{end}$ are the first and final temperatures, and $m_v$ and $m_w$ are the total vapour produced and water collected.
+| Variable | Definition | Unit | Default |
+|---|---|---|---|
+| $T^n$, $T^{n+1}$ | Temperature now and after one step | °C | calculated |
+| $c_p$ | Specific heat of regolith | J/(kg·K) | 800 (assumed) |
+| $P$ | Rated heating power | W | 500 |
+| $T_{target}$ | Target temperature | °C | 20 |
+| $T_0$, $T_{end}$ | First and final temperature | °C | −60, calculated |
+| $E$ | Total electrical energy | J | calculated |
+| $\varepsilon$ | Energy balance error (should be about 0) | J | calculated |
 
-**Simpson's rule** (used for validation). For equally spaced points with spacing $h$:
+**Why no water at first?** Warming from −60 to −20 °C needs $m c_p \Delta T = 110 \times 800 \times 40 = 3.52$ MJ, about 122 minutes at 500 W.
+
+### P5. Condenser capture
+
+The condenser can only catch a limited amount of vapour each second, and only part of that becomes stored water.
+
+$$\Delta m_w = \eta\,\min(\Delta m_v,\;\dot m_{max}\,\Delta t)$$
+
+$$R = \frac{m_w}{m_{ice,0}} \times 100\% \qquad\qquad e = \frac{m_w}{E_{kWh}}$$
+
+| Variable | Definition | Unit | Default |
+|---|---|---|---|
+| $\Delta m_w$ | Water collected in one step | kg | calculated |
+| $m_w$ | Total water collected | kg | calculated |
+| $\eta$ | Collection efficiency | – | 0.80 |
+| $\dot m_{max}$ | Maximum capture rate | kg/s | 5×10⁻⁵ (assumed) |
+| $R$ | Water recovery | % | calculated |
+| $E_{kWh}$ | Energy in kWh ($E / 3.6\times10^6$) | kWh | calculated |
+| $e$ | Water per unit energy | kg/kWh | calculated |
+
+**Why is there a best power?** The condenser becomes full when the power left after heat loss is $\dot m_{max} L / 0.30 \approx 472$ W. Much more power makes vapour that is lost. Much less power takes longer, so more heat leaks away.
+
+### P6. Numerical methods
+
+**Euler's method** (used to simulate): assume the rates stay constant during a short step, update, and repeat. This is the equation for $T^{n+1}$ in P4.
+
+**Simpson's rule** (used to check): fits curves through the points to find the area under a graph. For three points spaced $h$ apart:
 
 $$\int_{t_0}^{t_2} f(t)\,dt \approx \frac{h}{3}\left(f_0 + 4f_1 + f_2\right)$$
 
-It is applied to heater power (giving energy) and to the captured vapour rate (multiplied by $\eta$, giving water), using SciPy's `cumulative_simpson`.
+$$E_S = \int P_h\,dt \qquad\qquad m_{w,S} = \eta \int \dot m_c\,dt$$
 
-**Optimisation**
+| Variable | Definition | Unit |
+|---|---|---|
+| $f(t)$; $f_0, f_1, f_2$ | Function being integrated; its values at three points | depends on $f$ |
+| $t_0, t_2$; $h$ | Start and end time; spacing between points | s |
+| $E_S$ | Energy by Simpson's rule | J |
+| $m_{w,S}$ | Water by Simpson's rule | kg |
+| $\dot m_c$ | Captured vapour rate, $\min(\Delta m_v/\Delta t,\;\dot m_{max})$ | kg/s |
 
-$$\min_{P,\,t_d} E(P,t_d) \quad \text{subject to} \quad m_w(P,t_d) \ge m_{required}$$
+### P7. Optimisation
 
-The search covers $P$ = 200 to 1200 W (step 50 W) and $t_d$ = 30 to 360 min (step 5 min). No energy limit is applied.
+Find the power and time that use the least energy while still collecting enough water.
 
-### Detailed explanation of the principles
+$$\min_{P,\,t_d}\;E(P,t_d) \quad \text{subject to} \quad m_w(P,t_d) \ge m_{req}$$
 
-**Why sublimation.** Mars has a very low air pressure (about 600 Pa on average), close to the triple point of water (about 612 Pa). With little water vapour in the surroundings, warmed ice tends to turn directly into vapour, which is then condensed and collected.
+| Variable | Definition | Unit | Range or default |
+|---|---|---|---|
+| $P$ | Heating power | W | 200–1200, step 50 |
+| $t_d$ | Operating duration | min | 30–360, step 5 (default run 180) |
+| $m_{req}$ | Required water | kg | 0.3 |
 
-**Sensible and latent heat.** Heating energy does two jobs. Sensible heat raises the temperature:
+This is a **grid search**: every combination is simulated, and the best one is picked. No energy limit is applied.
 
-$$Q = m c_p \Delta T = 110 \times 800 \times 40 = 3.52\ \text{MJ}$$
+### Limits of these principles
 
-This takes the batch from −60 °C to −20 °C, which needs about 122 minutes at 500 W with heat loss, so no water is produced before then. Latent heat ($Q = mL$) turns ice into vapour. Sublimating all 5.5 kg of ice would need about 15.6 MJ (4.3 kWh).
-
-**Heat loss.** $\dot Q_{loss} = UA(T - T_{env})$ grows as the batch gets hotter, so long runs lose more energy.
-
-**Why there is an optimum power.** Vapour production reaches the capture limit when the available power is
-
-$$P_{available} = \frac{5\times10^{-5} \times 2.83\times10^{6}}{0.30} \approx 472\ \text{W}$$
-
-After adding heat loss, heater power above roughly 500–550 W produces vapour that cannot be captured. Too little power spends a long time warming and losing heat. The balance gives an optimum near 500 W in this model.
-
-**Numerical methods.** The Euler method holds the power constant over each small time step and updates the temperature step by step. Simpson's rule fits curves through neighbouring points to integrate power and vapour rate. Close agreement shows numerical consistency, not physical accuracy.
-
-**Main weaknesses.**
-
-- Real sublimation increases gradually with temperature and vapour pressure instead of starting suddenly at −20 °C.
-- The 30 % sublimation fraction and the capture limit are assumptions that strongly affect the result.
-- The model ignores melting and boiling, so results for temperatures above 0 °C (including the default 20 °C target) are less reliable.
+Real sublimation speeds up gradually instead of starting at −20 °C. The model ignores melting and boiling, so results above 0 °C are less reliable.
 
 ## (3) 安裝與使用方式 (Installation and Usage)
 
@@ -219,33 +264,38 @@ Over the same time, 800 W collects more water because the regolith reaches the s
 
 ### Graphs
 
+**Graph 1: what happens over time.** The soil warms, and water appears only after −20 °C.
+
 ![Temperature, ice and water over time](images/simulation_graphs.png)
+
+**Graph 2: comparing power and time.** The star marks the minimum-energy choice.
 
 ![Water contour map and energy-water trade-off](images/optimisation_graphs.png)
 
+**Graph 3: water per unit of energy.** A higher surface means less energy is wasted.
+
 ![Extraction efficiency surface](images/surface_plot.png)
 
-### Correctness
+### Are the results correct?
 
 The Simpson and time-step results agree closely. The small water difference comes mainly from the sudden start of vapour production at −20 °C. These checks show the calculations are consistent with each other. They do not prove that the model matches real Martian conditions.
 
 ## (5) 程式架構說明 (Program Structure)
 
-**Flow:** `main.py` → simulate → print results → validate → optimise → plot
+**Flow:** `main.py` → simulate (P1–P6) → print results → validate (P6) → optimise (P7) → plot
 
-`app.py` follows the same model steps and shows the results on a web page.
+`app.py` uses the same model functions and shows the results on a web page.
 
-| Module | Function | What it does | Theory used |
+| Module | Function | What it does | How it uses the theory |
 |---|---|---|---|
-| `main.py` | `get_float` | Reads one input, or uses the default | – |
-| `main.py` | `main` | Runs all steps and saves CSV files | – |
-| `simulator.py` | `simulate_extraction` | Checks inputs, then steps through time | Heat loss, sublimation, Euler energy balance, capture limit |
-| `validation.py` | `validate_simulation` | Prints the comparison and PASS/FAIL checks | Simpson's rule, mass and energy conservation |
-| `optimiser.py` | `optimise_extraction` | Simulates every power and duration pair | Grid search (`meshgrid`) |
-| `optimiser.py` | `minimise_energy` | Picks the lowest-energy case that meets the water target | Constrained minimisation |
-| `app.py` | `html`, `style`, `panel` | Page layout and charts for the interactive page | Visual comparison of model results |
-| `visualisation.py` | `plot_simulation` | Temperature, ice and water graphs | Time histories |
-| `visualisation.py` | `plot_optimisation` | Contour, trade-off and 3D graphs | Energy-water trade-off |
+| `main.py` | `get_float`, `main` | Read inputs, run all steps, save CSV files | Passes the variables into the model |
+| `simulator.py` | `simulate_extraction` | Calculates each time step | P1: updates ice and vapour. P2: `heat_loss`. P3: `sublimation_power`, `vapour`. P4: updates `temperature`, `energy_j`. P5: `captured`. P6: Euler time loop |
+| `validation.py` | `validate_simulation` | Compares two methods and prints PASS/FAIL | P6: `cumulative_simpson`. P1: ice + vapour = initial ice. P4: energy error near zero. P5: water ≤ η × vapour |
+| `optimiser.py` | `optimise_extraction` | Simulates every power and time pair | P7: builds the grid with `meshgrid` |
+| `optimiser.py` | `minimise_energy` | Chooses the best case | P7: keeps cases with enough water, then takes the lowest energy |
+| `visualisation.py` | `plot_simulation` | Graphs against time | Shows P1–P5 |
+| `visualisation.py` | `plot_optimisation` | Contour, trade-off and 3D graphs | Shows P7 and water per energy |
+| `app.py` | `html`, `style`, `panel` | Web page layout and charts | Displays the results of P1–P7 |
 
 ## (6) 參考資料來源 (References)
 
@@ -256,6 +306,7 @@ The Simpson and time-step results agree closely. The small water difference come
 5. McKinney, W. (2010). Data structures for statistical computing in Python. *Proceedings of the 9th Python in Science Conference*.
 6. Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. *Computing in Science & Engineering*, 9(3), 90–95.
 7. Streamlit documentation. https://docs.streamlit.io
-8. Claude (Anthropic), AI assistant used for code debugging, clean-up, the interactive page and drafting this README.
+8. Claude (Anthropic), AI assistant used for creating program files, debugging, clean-up, the interactive page and drafting this README.
+9. ChatGPT (OpenAI), AI assistant used for creating the initial program files.
 
 **Model assumptions without a literature source:** $c_p$ = 800 J/(kg·K), the −20 °C threshold, the 0.30 sublimation power fraction, the 5×10⁻⁵ kg/s capture limit, $UA$ = 1 W/K and 80 % collection efficiency.
