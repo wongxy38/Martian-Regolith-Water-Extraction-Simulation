@@ -188,20 +188,25 @@ Run the last command from the project folder. The first two are needed only once
 
 ```
 martian_regolith_project/
-├── main.py                    (main program: run this)
-├── app.py                     (interactive page)
-├── README.md
-├── mars.jpg                   (optional banner picture)
+├── .vscode/
+│   └── settings.json          (editor settings)
 ├── images/                    (graphs shown in this README)
-│   ├── simulation_graphs.png
 │   ├── optimisation_graphs.png
+│   ├── simulation_graphs.png
 │   └── surface_plot.png
 ├── models/
+│   ├── __init__.py            (makes the folder a Python package)
+│   ├── optimiser.py           (grid search)
 │   ├── simulator.py           (heating and extraction model)
 │   ├── validation.py          (checks the calculations)
-│   ├── optimiser.py           (grid search)
 │   └── visualisation.py       (graphs)
-└── outputs/                   (created automatically)
+├── outputs/                   (saved results)
+├── AI_USAGE.md                (notes on AI use)
+├── app.py                     (interactive page)
+├── DEVELOPMENT.md             (development notes)
+├── main.py                    (main program: run this)
+├── mars.jpg                   (banner picture)
+└── README.md
 ```
 
 **Run** from the project folder:
