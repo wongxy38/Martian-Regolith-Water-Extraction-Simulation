@@ -18,7 +18,7 @@ def main():
         "regolith_mass": get_float("Regolith mass (kg)", 110),
         "water_content": get_float("Initial water content (%)", 5) / 100,
         "heating_power": get_float("Heating power (W)", 500),
-        "target_temperature": get_float("Target temperature (°C)", -5),
+        "target_temperature": get_float("Target temperature (°C)", 20),
         "duration_min": get_float("Operating duration (min)", 180),
         "initial_temperature": get_float("Initial regolith temperature (°C)", -60),
         "environment_temperature": get_float("Environment temperature (°C)", -60),
