@@ -266,15 +266,18 @@ Over the same time, 800 W collects more water because the regolith reaches the s
 
 **Graph 1: what happens over time.** The soil warms, and water appears only after −20 °C.
 
-![Temperature, ice and water over time](images/simulation_graphs.png)
+[Temperature, ice and water over time]
+![alt text](simulation_graphs.png)
 
 **Graph 2: comparing power and time.** The star marks the minimum-energy choice.
 
-![Water contour map and energy-water trade-off](images/optimisation_graphs.png)
+[Water contour map and energy-water trade-off]
+![alt text](optimisation_graphs.png)
 
 **Graph 3: water per unit of energy.** A higher surface means less energy is wasted.
 
-![Extraction efficiency surface](images/surface_plot.png)
+[Extraction efficiency surface]
+![alt text](surface_plot.png)
 
 ### Are the results correct?
 
